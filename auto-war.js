@@ -4,7 +4,7 @@ process.on('uncaughtException', (err) => console.error('💥 Uncaught Exception:
 process.on('unhandledRejection', (err) => console.error('💥 Unhandled Rejection:', err));
 
 const SESSIONS = ["SIANG"];
-const DATA_PASIEN = "Khairun Nisa S. (59) - Pulpektomi ";
+const DATA_PASIEN = "derfinta Althafa Rezky (63) - Restorasi invasif ";
 
 let lastClipboard = "";
 let isProcessing = false;

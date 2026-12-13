@@ -12,6 +12,8 @@
   let observer = null;
   let muted = false;
   let muteTimer = null;
+  let spaceSend = true;
+  let spaceBtn = null;
 
   function findScrollers() {
     const main = document.querySelector('#main');
@@ -82,9 +84,7 @@
   });
   observer.observe(document.querySelector('#main') || document.body, { childList: true, subtree: true });
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.shiftKey) return;
-    if (!e.target || !e.target.closest || !e.target.closest('#main')) return;
+  function muteForSend() {
     muted = true;
     if (observer) observer.disconnect();
     if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
@@ -93,6 +93,65 @@
       muted = false;
       if (locked && observer) observer.observe(document.querySelector('#main') || document.body, { childList: true, subtree: true });
     }, 1500);
+  }
+
+  function getComposer() {
+    return document.querySelector('#main footer div[contenteditable="true"]');
+  }
+
+  let cachedSendBtn = null;
+
+  function findSendButton() {
+    if (cachedSendBtn && cachedSendBtn.isConnected) return cachedSendBtn;
+    const footer = document.querySelector('#main footer');
+    if (!footer) return null;
+    let el = footer.querySelector('[data-testid="send"]');
+    if (!el) el = footer.querySelector('span[data-icon*="send" i], span[data-icon="wds-ic-send-filled"]');
+    if (!el) {
+      for (const b of footer.querySelectorAll('button, [role="button"]')) {
+        const label = (b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '');
+        if (/send|kirim/i.test(label)) { el = b; break; }
+      }
+    }
+    if (!el) return null;
+    cachedSendBtn = el.closest('button, [role="button"]') || el;
+    return cachedSendBtn;
+  }
+
+  function sendNow(composer) {
+    const b = findSendButton();
+    if (b) b.click();
+    let frame = 0;
+    const check = () => {
+      if (!composer.isConnected) return;
+      if (composer.textContent.trim()) {
+        if (frame++ < 2) return requestAnimationFrame(check);
+        composer.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true
+        }));
+        return;
+      }
+      if (document.activeElement !== composer) composer.focus();
+    };
+    requestAnimationFrame(check);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (!e.target || !e.target.closest || !e.target.closest('#main')) return;
+    if (e.key === 'Enter' && !e.shiftKey) {
+      muteForSend();
+      return;
+    }
+    if (!spaceSend) return;
+    if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+    const k = e.key.toLowerCase();
+    if (k !== ' ' && k !== 'b') return;
+    const composer = getComposer();
+    if (!composer || !composer.contains(e.target)) return;
+    if (!composer.textContent.trim()) return;
+    e.preventDefault();
+    muteForSend();
+    sendNow(composer);
   }, true);
 
   btn = document.createElement('div');
@@ -100,6 +159,17 @@
   btn.style.cssText = 'position:fixed;z-index:999999;top:20px;right:200px;background:#008069;color:#fff;padding:10px 16px;border-radius:999px;font:600 14px sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.4);user-select:none;';
   btn.addEventListener('click', () => setLock(!locked));
   document.body.appendChild(btn);
+
+  spaceBtn = document.createElement('div');
+  spaceBtn.textContent = '␣ / B = Kirim';
+  spaceBtn.style.cssText = 'position:fixed;z-index:999999;top:70px;right:200px;background:#008069;color:#fff;padding:10px 16px;border-radius:999px;font:600 14px sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.4);user-select:none;';
+  spaceBtn.addEventListener('click', () => {
+    spaceSend = !spaceSend;
+    spaceBtn.textContent = spaceSend ? '␣ / B = Kirim' : '␣ / B = Normal';
+    spaceBtn.style.background = spaceSend ? '#008069' : '#0b141a';
+    console.log(spaceSend ? '␣ Spasi & B = KIRIM (Shift untuk karakter biasa).' : '␣ Spasi & B kembali normal.');
+  });
+  document.body.appendChild(spaceBtn);
 
   function toast(msg, ok) {
     const el = document.createElement('div');
@@ -278,4 +348,5 @@
   setLock(true);
   console.log('🧊 Freeze-scroll AKTIF otomatis. Klik tombol untuk Bebas/Terkunci.');
   console.log('🖱️ Klik-kanan pada pesan = langsung copy teksnya.');
+  console.log('␣ Spasi & B = KIRIM (Enter tetap jalan). Shift = karakter biasa. Klik tombol ␣/B untuk nonaktifkan.');
 })();
